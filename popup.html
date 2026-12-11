@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="popup.css" />
+    <title>タブグループ・クリアラー</title>
+  </head>
+  <body>
+    <header class="header">
+      <h1>タブグループ・クリアラー</h1>
+      <p class="summary" id="summary" aria-live="polite">読み込み中…</p>
+      <p class="note">
+        「解除」はタブを閉じず、グループだけを外します。タブを閉じる操作は必ず確認を挟みます。
+      </p>
+    </header>
+
+    <div class="toolbar">
+      <input
+        id="searchInput"
+        type="search"
+        placeholder="グループ名で検索"
+        aria-label="グループ名で検索"
+      />
+      <button id="refreshBtn" type="button">更新</button>
+    </div>
+
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+
+    <ul id="groupList" class="group-list"></ul>
+
+    <section class="bulk-actions" aria-label="一括操作">
+      <h2>一括操作</h2>
+      <div class="button-row">
+        <button id="ungroupAllBtn" type="button">すべて解除</button>
+        <button id="removeEmptyBtn" type="button">空のグループだけ削除</button>
+      </div>
+      <button id="mergeBtn" type="button" class="wide">同名グループを統合</button>
+      <p class="hint">
+        「同名グループを統合」は、タイトルが同じ（空白・大文字小文字を区別しない）グループを
+        同じウィンドウ内で1つにまとめます。無題のグループは統合しません。
+      </p>
+    </section>
+
+    <section class="danger-zone" aria-label="危険ゾーン">
+      <h2>危険ゾーン</h2>
+      <p class="hint">
+        グループ内のタブをすべて閉じます。タブは復元できません。
+      </p>
+      <button id="closeAllGroupedTabsBtn" type="button" class="danger wide">
+        グループ内のタブをすべて閉じる（一括）
+      </button>
+    </section>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

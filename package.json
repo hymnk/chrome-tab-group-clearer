@@ -1,0 +1,10 @@
+{
+  "name": "chrome-tab-group-clearer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Chromeのタブグループを一覧・検索・統合・解除できるManifest V3拡張機能（ビルド不要）",
+  "scripts": {
+    "test": "node --test tests/groups.test.js"
+  }
+}

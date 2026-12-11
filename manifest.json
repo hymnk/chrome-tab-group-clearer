@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "タブグループ・クリアラー",
+  "version": "0.1.0",
+  "description": "Chromeのタブグループを一覧・検索し、同名グループの統合や解除（タブは閉じません）ができる拡張機能です。",
+  "permissions": ["tabGroups", "tabs"],
+  "action": {
+    "default_title": "タブグループ・クリアラー",
+    "default_popup": "popup.html"
+  }
+}
