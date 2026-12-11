@@ -158,6 +158,19 @@ test("SAVED_GROUP_DELETE_STEPS: 存在しない一括削除手順を案内しな
   assert.match(steps, /同期が ON のまま削除する/);
 });
 
+test("SAVED_GROUP_DELETE_STEPS: ⋮メニューはサブメニュー方式、右クリックはブックマークバー側と区別する", () => {
+  const steps = SAVED_GROUP_DELETE_STEPS.join("\n");
+  // Chrome 158 の実装では ⋮→「タブグループ」はホバーで開くサブメニューで、
+  // 右クリックのコンテキストメニューはブックマークバー側の経路。
+  // 旧案内（⋮メニューで右クリック→削除）のように単一の右クリック手順として
+  // 案内すると「右クリックしても何も出ない」失敗を招くため、区別を明記する。
+  assert.match(steps, /サブメニュー/);
+  assert.match(steps, /右クリックのコンテキストメニュー方式ではありません/);
+  assert.match(steps, /ブックマークバー.*右クリック/);
+  assert.match(steps, /確認ダイアログ/);
+  assert.doesNotMatch(steps, /1件ずつ右クリック→「グループを削除」/);
+});
+
 // ---------------------------------------------------------------- 表示状態
 
 test("buildPopupViewState: 取得失敗は0件と区別され、失敗文になる", () => {
