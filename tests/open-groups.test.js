@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  SAVED_GROUP_DELETE_STEPS,
   buildPopupViewState,
   loadOpenGroups,
   noUngroupTargetsMessage,
@@ -145,6 +146,16 @@ test("noUngroupTargetsMessage: 全てタブ0件のときは件数を出して区
   const message = noUngroupTargetsMessage(summary);
   assert.match(message, /タブ0件の開いているグループが2件/);
   assert.match(message, /別です/);
+});
+
+// ---------------------------------------------------------------- 保存済みグループ案内
+
+test("SAVED_GROUP_DELETE_STEPS: 存在しない一括削除手順を案内しない", () => {
+  const steps = SAVED_GROUP_DELETE_STEPS.join("\n");
+  // デスクトップ版「閲覧履歴データを削除」にタブグループだけを選ぶ項目は無い
+  assert.doesNotMatch(steps, /詳細設定で「タブグループ」だけを選び/);
+  assert.match(steps, /複数選択・一括削除メニューは無い/);
+  assert.match(steps, /同期が ON のまま削除する/);
 });
 
 // ---------------------------------------------------------------- 表示状態

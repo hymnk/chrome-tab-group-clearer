@@ -1,6 +1,6 @@
 {
   "name": "chrome-tab-group-clearer",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "type": "module",
   "description": "Chromeのタブグループをすべて解除し、グループが勝手に作られたら自動で即解除するManifest V3拡張機能（ビルド不要）",
