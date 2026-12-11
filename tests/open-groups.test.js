@@ -115,6 +115,15 @@ test("openGroupsSummaryText: 0件は「開いている」に限定し、保存�
   assert.match(text, /全ウィンドウで0件/);
 });
 
+test("openGroupsSummaryText: グループ一覧0件でもグループ内タブがあれば「ありません」と言い切らない", () => {
+  // 仮説2（検出漏れ）の診断ケース: tabGroups.query は0件だが tabs.query は
+  // グループ所属タブを見つけている状態。件数の食い違い自体を表示する。
+  const summary = summarizeOpenGroups([], [tab(11, 5), tab(12, 5), tab(13, -1)]);
+  const text = openGroupsSummaryText(summary);
+  assert.match(text, /グループに属するタブが2件あります/);
+  assert.doesNotMatch(text, /開いているグループはありません/);
+});
+
 test("openGroupsSummaryText: 件数ありのときはグループ数とタブ数を出す", () => {
   const summary = summarizeOpenGroups(
     [group(1, "amazon", 1), group(2, "google", 2)],
@@ -160,6 +169,15 @@ test("buildPopupViewState: 正常な0件では重複する一覧メッセージ�
   assert.match(view.summaryText, /全ウィンドウで0件/);
   assert.equal(view.showList, false);
   assert.equal(view.listMessage, null);
+});
+
+test("buildPopupViewState: 一覧に無いグループのタブだけのときは解除可能である旨のメッセージを出す", () => {
+  const summary = summarizeOpenGroups([], [tab(11, 5)]);
+  const view = buildPopupViewState({ rows: [], summary, loadError: null });
+  assert.equal(view.kind, "empty");
+  assert.equal(view.showList, false);
+  assert.match(view.listMessage, /グループに属するタブが1件あります/);
+  assert.match(view.listMessage, /全グループを解除.*解除できます/);
 });
 
 test("buildPopupViewState: グループがあるときは一覧を表示する", () => {
