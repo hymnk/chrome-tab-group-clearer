@@ -9,8 +9,9 @@
   --button-fg: #202124;
   --button-hover: #e8eaed;
   --accent: #1a73e8;
+  --accent-fg: #ffffff;
+  --accent-hover: #1765cc;
   --danger: #b3261e;
-  --danger-border: #f2c6c2;
   --danger-bg: #fce8e6;
   --status-bg: #e8f0fe;
 }
@@ -27,8 +28,9 @@
     --button-fg: #e8eaed;
     --button-hover: #3c4043;
     --accent: #8ab4f8;
+    --accent-fg: #202124;
+    --accent-hover: #aecbfa;
     --danger: #f2b8b5;
-    --danger-border: #5f403e;
     --danger-bg: #3a2a28;
     --status-bg: #2d3a4d;
   }
@@ -66,21 +68,37 @@ body {
   font-size: 12px;
 }
 
+.auto-toggle {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.toggle-row input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.toggle-row input:disabled {
+  cursor: default;
+}
+
 .toolbar {
   display: flex;
   gap: 8px;
   margin: 10px 0 4px;
-}
-
-.toolbar input {
-  flex: 1;
-  min-width: 0;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--fg);
-  font: inherit;
 }
 
 button {
@@ -104,14 +122,18 @@ button:disabled {
 }
 
 button.wide {
-  width: 100%;
+  flex: 1;
 }
 
-button.danger {
-  border-color: var(--danger-border);
-  background: var(--danger-bg);
-  color: var(--danger);
+button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
   font-weight: 600;
+}
+
+button.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
 }
 
 .status {
@@ -192,35 +214,6 @@ button.danger {
   font-size: 12px;
 }
 
-.row-actions {
-  display: flex;
-  flex: none;
-  gap: 6px;
-}
-
-.bulk-actions,
-.danger-zone {
-  margin-top: 14px;
-}
-
-.bulk-actions h2,
-.danger-zone h2 {
-  margin: 0 0 8px;
-  font-size: 13px;
-}
-
-.button-row {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.button-row button {
-  flex: 1;
-}
-
-.danger-zone {
-  padding: 10px;
-  border: 1px solid var(--danger-border);
-  border-radius: 8px;
+.saved-group-hint {
+  margin-top: 10px;
 }
