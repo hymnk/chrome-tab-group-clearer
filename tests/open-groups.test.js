@@ -1,0 +1,177 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  buildPopupViewState,
+  loadOpenGroups,
+  noUngroupTargetsMessage,
+  openGroupsSummaryText,
+  summarizeOpenGroups,
+} from "../lib/open-groups.js";
+
+function group(id, title, windowId = 1, extra = {}) {
+  return { id, title, color: "grey", collapsed: false, windowId, ...extra };
+}
+
+function tab(id, groupId, windowId = 1) {
+  return { id, groupId, windowId };
+}
+
+/** chrome.tabGroups.query / chrome.tabs.query のモック（呼び出し引数を記録する）。 */
+function fakeChrome({ groups = [], tabs = [], groupsError = null, tabsError = null } = {}) {
+  const calls = { tabGroupsQuery: [], tabsQuery: [] };
+  return {
+    calls,
+    tabGroups: {
+      async query(queryInfo) {
+        calls.tabGroupsQuery.push(queryInfo);
+        if (groupsError) throw groupsError;
+        return groups;
+      },
+    },
+    tabs: {
+      async query(queryInfo) {
+        calls.tabsQuery.push(queryInfo);
+        if (tabsError) throw tabsError;
+        return tabs;
+      },
+    },
+  };
+}
+
+// ---------------------------------------------------------------- 取得経路
+
+test("loadOpenGroups: 条件なし {} で全ウィンドウを取得し、複数ウィンドウを合算する", async () => {
+  const chrome = fakeChrome({
+    groups: [group(1, "amazon", 10), group(2, "google", 20)],
+    tabs: [tab(11, 1, 10), tab(12, 1, 10), tab(21, 2, 20), tab(99, -1, 20)],
+  });
+
+  const result = await loadOpenGroups(chrome);
+
+  // ウィンドウを絞らず全件を取ることが、検出漏れが起きない根拠になる
+  assert.deepEqual(chrome.calls.tabGroupsQuery, [{}]);
+  assert.deepEqual(chrome.calls.tabsQuery, [{}]);
+  assert.equal(result.rows.length, 2);
+  assert.equal(result.summary.groupCount, 2);
+  assert.equal(result.summary.groupedTabCount, 3);
+  assert.deepEqual(result.summary.allGroupedTabIds, [11, 12, 21]);
+  assert.deepEqual(result.summary.windowIds, [10, 20]);
+  assert.equal(result.summary.emptyGroupCount, 0);
+});
+
+test("loadOpenGroups: 開いているグループ0件は空配列のまま返り、例外にならない", async () => {
+  const chrome = fakeChrome({ groups: [], tabs: [tab(1, -1), tab(2, -1)] });
+  const result = await loadOpenGroups(chrome);
+  assert.deepEqual(result.rows, []);
+  assert.equal(result.summary.groupCount, 0);
+  assert.equal(result.summary.groupedTabCount, 0);
+  assert.deepEqual(result.summary.allGroupedTabIds, []);
+});
+
+test("loadOpenGroups: query の失敗は0件に化けず例外として伝播する", async () => {
+  const chrome = fakeChrome({ groupsError: new Error("tabGroups が壊れています") });
+  await assert.rejects(() => loadOpenGroups(chrome), /tabGroups が壊れています/);
+
+  const chrome2 = fakeChrome({ tabsError: new Error("tabs が壊れています") });
+  await assert.rejects(() => loadOpenGroups(chrome2), /tabs が壊れています/);
+});
+
+test("loadOpenGroups: API が無ければ理由付きで失敗し、0件として扱わない", async () => {
+  await assert.rejects(() => loadOpenGroups({}), /利用できません/);
+  await assert.rejects(() => loadOpenGroups(undefined), /利用できません/);
+});
+
+// ---------------------------------------------------------------- 集計
+
+test("summarizeOpenGroups: 一覧に無いグループのタブを orphan として数え、解除対象に含める", () => {
+  const summary = summarizeOpenGroups(
+    [group(1, "amazon")],
+    [tab(11, 1), tab(12, 99), tab(13, -1)],
+  );
+  assert.equal(summary.groupCount, 1);
+  assert.equal(summary.groupedTabCount, 2);
+  assert.deepEqual(summary.orphanTabIds, [12]);
+  assert.equal(summary.orphanGroupedTabCount, 1);
+  assert.deepEqual(summary.allGroupedTabIds, [11, 12]);
+});
+
+test("summarizeOpenGroups: タブ0件グループと重複タブを正しく数える", () => {
+  const summary = summarizeOpenGroups(
+    [group(1, "a"), group(2, "b"), group(3, "c")],
+    [tab(11, 1), tab(11, 1), tab(12, 1)],
+  );
+  assert.equal(summary.groupCount, 3);
+  assert.equal(summary.groupedTabCount, 2);
+  assert.equal(summary.emptyGroupCount, 2);
+});
+
+// ---------------------------------------------------------------- 表示文
+
+test("openGroupsSummaryText: 0件は「開いている」に限定し、保存済みとは別だと分かる形にする", () => {
+  const zero = summarizeOpenGroups([], [tab(1, -1)]);
+  const text = openGroupsSummaryText(zero);
+  assert.match(text, /開いているグループはありません/);
+  assert.match(text, /全ウィンドウで0件/);
+});
+
+test("openGroupsSummaryText: 件数ありのときはグループ数とタブ数を出す", () => {
+  const summary = summarizeOpenGroups(
+    [group(1, "amazon", 1), group(2, "google", 2)],
+    [tab(11, 1, 1), tab(21, 2, 2)],
+  );
+  assert.match(openGroupsSummaryText(summary), /開いているグループ 2件（全ウィンドウ）.*グループ内タブ 2件/);
+});
+
+test("noUngroupTargetsMessage: 0件のとき保存済みグループは別問題だと明記する", () => {
+  const zero = summarizeOpenGroups([], []);
+  const message = noUngroupTargetsMessage(zero);
+  assert.match(message, /解除する開いているグループはありませんでした/);
+  assert.match(message, /別です/);
+  assert.match(message, /件数もこの拡張では分かりません/);
+});
+
+test("noUngroupTargetsMessage: 全てタブ0件のときは件数を出して区別する", () => {
+  const summary = summarizeOpenGroups([group(1, "a"), group(2, "b")], [tab(1, -1)]);
+  const message = noUngroupTargetsMessage(summary);
+  assert.match(message, /タブ0件の開いているグループが2件/);
+  assert.match(message, /別です/);
+});
+
+// ---------------------------------------------------------------- 表示状態
+
+test("buildPopupViewState: 取得失敗は0件と区別され、失敗文になる", () => {
+  const view = buildPopupViewState({
+    rows: [],
+    summary: null,
+    loadError: new Error("取得に失敗"),
+  });
+  assert.equal(view.kind, "error");
+  assert.match(view.summaryText, /取得できませんでした/);
+  assert.doesNotMatch(view.summaryText, /0件/);
+  assert.equal(view.showList, false);
+  assert.match(view.listMessage, /取得に失敗したため一覧は表示できません/);
+});
+
+test("buildPopupViewState: 正常な0件では重複する一覧メッセージを出さない", () => {
+  const summary = summarizeOpenGroups([], []);
+  const view = buildPopupViewState({ rows: [], summary, loadError: null });
+  assert.equal(view.kind, "empty");
+  assert.match(view.summaryText, /全ウィンドウで0件/);
+  assert.equal(view.showList, false);
+  assert.equal(view.listMessage, null);
+});
+
+test("buildPopupViewState: グループがあるときは一覧を表示する", () => {
+  const groups = [group(1, "amazon")];
+  const tabs = [tab(11, 1)];
+  const summary = summarizeOpenGroups(groups, tabs);
+  const view = buildPopupViewState({
+    rows: [{ ...groups[0], tabIds: [11], tabCount: 1 }],
+    summary,
+    loadError: null,
+  });
+  assert.equal(view.kind, "ready");
+  assert.equal(view.showList, true);
+  assert.equal(view.listMessage, null);
+});

@@ -1,15 +1,15 @@
-import {
-  colorHex,
-  displayTitle,
-  enrichGroupsWithTabs,
-  summarizeGroups,
-} from "./lib/groups.js";
+import { colorHex, displayTitle } from "./lib/groups.js";
 import {
   DEFAULT_AUTO_UNGROUP_ENABLED,
   readAutoUngroupEnabled,
   ungroupTabIds,
   writeAutoUngroupEnabled,
 } from "./lib/auto-ungroup.js";
+import {
+  buildPopupViewState,
+  loadOpenGroups,
+  noUngroupTargetsMessage,
+} from "./lib/open-groups.js";
 
 const summaryEl = document.getElementById("summary");
 const statusEl = document.getElementById("status");
@@ -18,13 +18,13 @@ const refreshBtn = document.getElementById("refreshBtn");
 const ungroupAllBtn = document.getElementById("ungroupAllBtn");
 const autoUngroupToggle = document.getElementById("autoUngroupToggle");
 
-/** @type {Array<object>} グループ一覧（tabIds / tabCount 付き） */
+/** @type {Array<object>} 開いているグループ一覧（tabIds / tabCount 付き） */
 let rows = [];
+/** @type {object|null} loadOpenGroups の集計。失敗時は null（0件と区別する） */
+let summary = null;
+/** @type {Error|null} 直近の取得失敗。0件表示に化けさせないために保持する */
+let loadError = null;
 let busy = false;
-
-const SAVED_GROUP_HINT =
-  "閉じた「保存済みグループ」は Chrome API では取得・削除できないため、" +
-  "タブストリップの「タブグループ」メニューから手動で削除してください。";
 
 function errorText(error) {
   return error?.message ? String(error.message) : String(error);
@@ -51,16 +51,35 @@ function hasChromeApi() {
   );
 }
 
-async function loadGroups() {
+/**
+ * 開いているグループを最新化する。失敗したら一覧を0件に見せず、
+ * loadError を立てて理由を表示できる状態にする。
+ * @returns {Promise<{ok:true,error:null}|{ok:false,error:Error}>}
+ */
+async function refreshGroupsState() {
   if (!hasChromeApi()) {
-    throw new Error(
+    loadError = new Error(
       "Chrome拡張機能APIが利用できません。このページとして直接開いた場合は利用できません。",
     );
+    rows = [];
+    summary = null;
+    render();
+    return { ok: false, error: loadError };
   }
-  const groups = await chrome.tabGroups.query({});
-  const tabs = await chrome.tabs.query({});
-  rows = enrichGroupsWithTabs(groups, tabs);
-  render();
+  try {
+    const result = await loadOpenGroups(chrome);
+    rows = result.rows;
+    summary = result.summary;
+    loadError = null;
+    render();
+    return { ok: true, error: null };
+  } catch (error) {
+    loadError = error instanceof Error ? error : new Error(String(error));
+    rows = [];
+    summary = null;
+    render();
+    return { ok: false, error: loadError };
+  }
 }
 
 async function loadAutoUngroupToggle() {
@@ -74,23 +93,24 @@ async function loadAutoUngroupToggle() {
 }
 
 function render() {
-  const { groupCount, tabCount } = summarizeGroups(rows);
-  summaryEl.textContent =
-    groupCount === 0
-      ? "グループはありません"
-      : `${groupCount}グループ / グループ内タブ ${tabCount}件`;
+  const view = buildPopupViewState({ rows, summary, loadError });
+  summaryEl.textContent = view.summaryText;
 
   listEl.replaceChildren();
-  if (rows.length === 0) {
-    const item = document.createElement("li");
-    item.className = "group-row empty-message";
-    item.textContent = "グループはありません。";
-    listEl.append(item);
+  if (view.showList) {
+    for (const row of rows) {
+      listEl.append(makeGroupRow(row));
+    }
     return;
   }
-  for (const row of rows) {
-    listEl.append(makeGroupRow(row));
+  if (view.listMessage) {
+    const item = document.createElement("li");
+    item.className = "group-row empty-message";
+    item.textContent = view.listMessage;
+    listEl.append(item);
   }
+  // 0件のときは一覧ボックス自体を描かない。要約文と保存済み案内で足り、
+  // 「グループはありません」の重複表示にならない。
 }
 
 function makeGroupRow(row) {
@@ -120,32 +140,35 @@ function makeGroupRow(row) {
   return item;
 }
 
-/** 全ウィンドウの全グループを解除する（タブは閉じない）。 */
+/** 全ウィンドウの開いているグループを解除する（タブは閉じない）。 */
 async function ungroupAll() {
   if (busy) return;
 
   // 古い一覧で実行しないよう、まず最新を取得し直す。
-  try {
-    await loadGroups();
-  } catch (error) {
-    setStatus(`グループの取得に失敗しました: ${errorText(error)}`, true);
-    return;
-  }
-
-  const targets = rows.filter((row) => row.tabCount > 0);
-  if (targets.length === 0) {
+  const refreshed = await refreshGroupsState();
+  if (!refreshed.ok) {
     setStatus(
-      rows.length === 0
-        ? `解除するグループはありません。${SAVED_GROUP_HINT}`
-        : `タブを持つグループはありません（タブ0件のグループが${rows.length}件あります）。${SAVED_GROUP_HINT}`,
+      `グループの取得に失敗しました: ${errorText(refreshed.error)}`,
+      true,
     );
     return;
   }
 
-  const targetTabIds = targets.flatMap((row) => row.tabIds);
+  // 解除対象は「グループ一覧」ではなく実際にグループに属するタブで決める。
+  // 一覧に無いグループのタブ（取得タイミングのずれ等）も取りこぼさない。
+  const targetTabIds = summary?.allGroupedTabIds ?? [];
+  if (targetTabIds.length === 0) {
+    setStatus(noUngroupTargetsMessage(summary));
+    return;
+  }
+
+  const orphanNote =
+    (summary?.orphanGroupedTabCount ?? 0) > 0
+      ? `\n一覧に無いグループのタブ ${summary.orphanGroupedTabCount}件も含みます。`
+      : "";
   const confirmed = window.confirm(
-    `全 ${rows.length}グループのうち、タブのある ${targets.length}グループ` +
-      `（グループ内タブ ${targetTabIds.length}件）を解除します。\n` +
+    `開いているグループ ${summary.groupCount}件のうち、タブのある分について` +
+      `グループ内タブ ${targetTabIds.length}件を解除します。${orphanNote}\n` +
       `全ウィンドウが対象で、タブ自体は閉じません。よろしいですか？`,
   );
   if (!confirmed) return;
@@ -156,14 +179,20 @@ async function ungroupAll() {
       (chunk) => chrome.tabs.ungroup(chunk),
       targetTabIds,
     );
-    const emptyCount = rows.length - targets.length;
-    await loadGroups();
+    const before = summary;
+    const refreshedAfter = await refreshGroupsState();
 
     let message =
       `${result.succeeded}件のタブのグループを解除しました` +
-      `（${targets.length}グループ分、タブは閉じていません）。`;
-    if (emptyCount > 0) {
-      message += `\nタブ0件の${emptyCount}グループは解除するタブがないため残っています。${SAVED_GROUP_HINT}`;
+      `（タブは閉じていません）。`;
+    if (before?.emptyGroupCount > 0) {
+      message +=
+        `\nタブ0件の開いているグループが${before.emptyGroupCount}件残っています` +
+        "（解除するタブがありません）。";
+    }
+    if (!refreshedAfter.ok) {
+      message +=
+        `\n解除後の再取得に失敗しました: ${errorText(refreshedAfter.error)}`;
     }
     if (result.failures.length > 0) {
       const detail = result.failures
@@ -171,7 +200,7 @@ async function ungroupAll() {
         .join("\n");
       message += `\n失敗したタブ:\n${detail}`;
     }
-    setStatus(message, result.failures.length > 0);
+    setStatus(message, result.failures.length > 0 || !refreshedAfter.ok);
   } catch (error) {
     setStatus(`全グループの解除に失敗しました: ${errorText(error)}`, true);
   } finally {
@@ -183,10 +212,15 @@ refreshBtn.addEventListener("click", async () => {
   if (busy) return;
   setBusy(true);
   try {
-    await loadGroups();
-    setStatus("一覧を更新しました。");
-  } catch (error) {
-    setStatus(`一覧の更新に失敗しました: ${errorText(error)}`, true);
+    const refreshed = await refreshGroupsState();
+    if (refreshed.ok) {
+      setStatus("一覧を更新しました。");
+    } else {
+      setStatus(
+        `一覧の更新に失敗しました: ${errorText(refreshed.error)}`,
+        true,
+      );
+    }
   } finally {
     setBusy(false);
   }
@@ -215,23 +249,28 @@ autoUngroupToggle.addEventListener("change", async () => {
 });
 
 (async () => {
-  try {
-    await loadGroups();
-  } catch (error) {
-    rows = [];
-    render();
-    setStatus(
-      `グループの取得に失敗しました: ${errorText(error)}\n拡張機能として読み込まれているか確認してください。`,
-      true,
+  const messages = [];
+  let hasError = false;
+
+  const refreshed = await refreshGroupsState();
+  if (!refreshed.ok) {
+    hasError = true;
+    messages.push(
+      `グループの取得に失敗しました: ${errorText(refreshed.error)}\n拡張機能として読み込まれているか確認してください。`,
     );
   }
+
   try {
     await loadAutoUngroupToggle();
   } catch (error) {
+    hasError = true;
     autoUngroupToggle.checked = DEFAULT_AUTO_UNGROUP_ENABLED;
-    setStatus(
+    messages.push(
       `自動解除の設定読み込みに失敗しました（既定の ON として表示しています）: ${errorText(error)}`,
-      true,
     );
+  }
+
+  if (messages.length > 0) {
+    setStatus(messages.join("\n"), hasError);
   }
 })();

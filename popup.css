@@ -214,6 +214,31 @@ button.primary:hover:not(:disabled) {
   font-size: 12px;
 }
 
-.saved-group-hint {
+.saved-groups {
   margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.saved-groups h2 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.saved-groups p {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.saved-groups ol {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.saved-groups li {
+  margin: 2px 0;
 }
