@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "タブグループ・クリアラー",
+  "version": "0.2.5",
+  "description": "Chromeのタブグループをすべて解除し（タブは閉じません）、グループが勝手に作られたら自動で即解除する拡張機能です。",
+  "permissions": ["tabGroups", "tabs", "storage"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "タブグループ・クリアラー",
+    "default_popup": "popup.html"
+  }
+}

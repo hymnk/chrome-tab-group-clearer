@@ -1,0 +1,11 @@
+{
+  "name": "chrome-tab-group-clearer",
+  "version": "0.2.5",
+  "private": true,
+  "type": "module",
+  "description": "Chromeのタブグループをすべて解除し、グループが勝手に作られたら自動で即解除するManifest V3拡張機能（ビルド不要）",
+  "scripts": {
+    "test": "node --test tests/groups.test.js tests/auto-ungroup.test.js tests/open-groups.test.js",
+    "check": "node --check lib/groups.js && node --check lib/auto-ungroup.js && node --check lib/open-groups.js && node --check background.js && node --check popup.js && node --check tests/groups.test.js && node --check tests/auto-ungroup.test.js && node --check tests/open-groups.test.js"
+  }
+}
