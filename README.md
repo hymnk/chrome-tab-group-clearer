@@ -188,16 +188,25 @@ Google Chrome コミュニティで「詳細設定のタブグループにチェ
 複数選択削除の案内はありません（Android の「Close all tabs and groups」は
 閉じる操作であり、保存済みグループ自体は残ります）。
 
-Google アカウントの同期データ管理画面
-（[chrome.google.com/sync](https://chrome.google.com/sync)、公式ヘルプ
-[answer/165139](https://support.google.com/chrome/answer/165139?hl=ja)
-の「データを削除」）についても、タブグループ種別だけを選んで消す
-操作は確認できませんでした。あちらはアカウント全体の同期データを
-まとめて削除する（Reset sync）もので、ブックマーク・パスワード・
-履歴・タブ等もろともサーバー側の写しが消えます。しかもローカル側に
-コピーが残っているデバイスがあれば、再同期時にローカル側から
-再アップロードされて戻り得ます（下記の同期節参照）。タブグループの
-整理目的で使う方法ではありません。
+Google アカウントの同期データ管理画面についても、タブグループ種別だけを
+選んで消す操作は確認できませんでした。この画面は、アカウント画面の
+詳細設定にある「アカウント内のChromeのデータ」リンクの遷移先です
+（158 の `account_page.html.ts` の `syncDashboardLink`、遷移先は
+`chrome/common/url_constants.h` の `kSyncGoogleDashboardURL`
+`https://chrome.google.com/data`、表示上は
+[chrome.google.com/sync](https://chrome.google.com/sync) へリダイレクトされます）。
+公式ヘルプ [answer/165139](https://support.google.com/chrome/answer/165139?hl=ja)
+が案内する操作は画面下部の「データを削除」→「削除」だけで、これは
+アカウント全体の同期データをまとめて削除する（Reset sync）もので、
+ブックマーク・パスワード・履歴・タブ等もろともサーバー側の写しが消えます。
+しかもローカル側にコピーが残っているデバイスがあれば、再同期時に
+ローカル側から再アップロードされて戻り得ます（下記の同期節参照）。
+タブグループの整理目的で使う方法ではありません。
+
+なお、その管理画面の一覧に保存済みタブグループの件数行が表示されるかどうかは
+確認できていません（Chromium クライアント側は URL を開くだけで、
+件数や種別別削除の実装は持っていません）。件数の確認にはオーナーの
+ログイン状態での実画面確認が必要で、未検証として残します（「未検証範囲」を参照）。
 
 プロファイル内部ファイルやデータベースを書き換える方法は扱いません。
 保存済みグループの実体は、全同期データタイプ共有の LevelDB
@@ -224,9 +233,10 @@ Chromium 実装と非公式ツール
 
 ### 同期との関係（削除前の注意と再発防止）
 
-保存済みタブグループには同期の切替が別にあります
-（Chromium の同期設定 `sync_controls.html.ts` に「Saved tab groups」専用トグルがあり、
-ラベル文字列 `IDS_SETTINGS_SAVED_TAB_GROUPS_CHECKBOX_LABEL` として定義されています）。
+> **訂正（2026年12月再検証）**: 以前の版で繰り返し案内していた
+> 「`chrome://settings/syncSetup` の Saved tab groups トグルを OFF」は誤りでした。
+> Chrome 158 の新しいアカウント画面には、その独立した行はありません。
+> オーナーの実画面（下記のスクリーンショット相当）を正として訂正します。
 
 - **消すときは同期 ON のまま削除してください。** 公式ヘルプのとおり、
   同期中に削除したグループは同じ Google アカウントの他デバイスからも消えます。
@@ -248,14 +258,83 @@ Chromium 実装と非公式ツール
   「They should still exist in sync server」とあります）が、
   サーバー側の写しは残るため、再 ON で戻ってきます。
   「消えたように見える」ことと「削除された」を混同しないでください。
-- 削除が終わった後の再発防止として、同期を切ることもできます:
-  アドレスバーに `chrome://settings/syncSetup` と入力し、
-  「同期する項目をカスタマイズ」で「保存済みタブグループ」
-  （日本語UIでは「保存されたタブグループ」と表示される場合があります）を OFF にします。
-  新しいアカウント画面では「履歴とタブ」という統合トグルに含まれている場合があります
+- **同期設定画面で「保存済みタブグループ」の行が見つからない理由**
+  （オーナーのスクリーンショットとの対応）:
+  その画面は「設定」→「Google の設定」→アカウント名 のアカウント画面
+  （158 のルート定義 `route.ts` で PEOPLE の子として定義されるアカウント画面、
+  実装は `account_page.html.ts`）です。トグル一覧が「履歴とタブ／ブックマーク／
+  リーディングリスト／住所やその他の情報／Google ウォレットのお支払い方法などの情報／
+  パスワードとパスキー／設定／アプリ／拡張機能／テーマ」で終わり、
+  その下に「アカウント内のChromeのデータ」「Googleアカウントを管理」
+  「Googleサービス全体で閲覧履歴を…」「暗号化オプション」といった
+  詳細設定リンクが並ぶ形は、`account_page.html.ts` の
+  「Advanced」節（`syncDashboardLink`／`manage-google-account`／
+  閲覧履歴のパーソナライズ行／暗号化オプション）と一致します。
+
+  このアカウント画面では、158 の `sync_controls.html.ts` が
+  `isAccountSettingsPage_` のときに「履歴とタブ」という統合トグルだけを表示し、
+  履歴（History）・開いているタブ（Open tabs）・保存済みタブグループ
+  （Saved tab groups）の3つの個別行をまとめて隠しています
+  （3行は `?hidden="${this.isAccountSettingsPage_}"` の内側にあり、
+  ブックマーク〜テーマの行はその外側にあるため表示されます）。
+  だから一覧に独立行が無く、スクロールしても出てきません。
+  この画面はサインイン状態（`SignedInState.SIGNED_IN`）のときだけ表示され
+  （`account_page.ts` の `shouldShowPageContents_`）、158 のデスクトップ版では
+  `components/sync/base/features.cc` の
+  `IsReplaceSyncPromosWithSignInPromosEnabled()` が Windows/Mac/Linux で
+  常時 true を返すため、このアカウント画面が通常の入口になっています。
+
+  独立行の定義自体は同じファイルの旧画面側（`isAccountSettingsPage_` が
+  false のとき）に残っていて、`data-type` が `SAVED_TAB_GROUPS`、
+  ラベルは `IDS_SETTINGS_SAVED_TAB_GROUPS_CHECKBOX_LABEL`
+  （英語原文は `shared_settings_strings.grdp` で "Saved tab groups"）です。
+  旧画面は `chrome://settings/syncSetup`（`sync_page.html.ts` の
+  詳細画面へのリンク行 `sync-advanced-row`）→ `chrome://settings/syncSetup/advanced`
+  です。ただし 158 では、この旧画面は従来方式で同期中（`SYNCING`）の
+  プロファイル向けにゲートされており（`sync_page.ts` の
+  `shouldShowSyncPage_`、`people_page.ts` の `shouldHideSyncSetupLinkRow_`）、
+  アカウント画面にいるサインインのみのプロファイルが URL を直接入れても
+  アカウント画面へ戻される想定です（実装からの予測で、実画面では未確認。
+  下記の確認手順を参照）。また旧画面でも「すべて同期」が選ばれている間は
+  個別トグルが無効化されます（「同期する項目をカスタマイズ」を選んだ場合のみ操作可）。
+
+  なお基盤側では、158 でも保存済みタブグループは独立した選択種別です
+  （`components/sync/base/user_selectable_type.cc` で
+  `UserSelectableType::kSavedTabGroups` が `SAVED_TAB_GROUP` 等に対応し、
+  デスクトップの `kTabs` には含まれていません。モバイルでは `kTabs` に
+  束ねられています）。束ねられているのはアカウント画面のトグル表示であり、
+  データタイプ自体が消えたわけではありません。
+- **「履歴とタブ」が ON でも、保存済みタブグループの同期が ON とは判断できません。**
+  統合トグルの表示は「履歴・開いているタブ・保存済みタブグループのいずれかが ON」
+  を意味します（`sync_controls.ts` の `mergedHistoryTabsToggleChecked_` は
+  `typedUrlsSynced || tabsSynced || savedTabGroupsSynced`）。
+  逆に統合トグルが OFF なら3種とも OFF と分かりますが、ON の場合は
+  履歴だけ ON で保存済みタブグループが OFF という状態もあり得ます。
+  統合トグルを操作すると3種すべてが同じ値に揃いますが、操作しなければ
+  種別ごとに食い違った状態のままです
+  （[f770a42 "[UNO] Merge toggles for syncing history, tabs, and tab groups"](https://github.com/chromium/chromium/commit/f770a427075b809ad14333239f6cc9469afa1c54)
+  の説明どおりで、「旧画面 `syncSetup/advanced` では統合されていない」とも
+  明記されています）。したがってオーナーの画面（履歴とタブは ON）だけでは、
+  保存済みタブグループの同期状態は**判断できません**。
+  公式ヘルプ [answer/2391819](https://support.google.com/chrome/answer/2391819?hl=ja&co=GENIE.Platform%3DDesktop)
+  の「閲覧履歴とタブが同期されている場合、タブグループに加えられた変更は
+  自動的に保存され、すべてのデバイス間で同期されます」も、
+  統合トグルが ON の一般的な説明であり、個別設定が食い違っていないことの
+  証明にはなりません。
+- 削除が終わった後の再発防止として同期を止める場合、正直な代替は次のとおりです。
+  **主になる再発防止はこの拡張の自動解除です**（既定 ON）。同期側で止めたい場合は、
+  アカウント画面の「履歴とタブ」統合トグルを OFF にするしかありません。
+  ただしそれは履歴と開いているタブの同期も同時に止めます
   （公式ヘルプ [answer/165139](https://support.google.com/chrome/answer/165139?hl=ja)
-  では「設定」→「Google の設定」→アカウント名→「履歴とタブ」と案内されています。
-  統合トグルを切ると履歴・タブの同期にも影響します）。
+  でも手順は「設定」→「Google の設定」→アカウント名→「履歴とタブ」と案内されています）。
+  保存済みタブグループだけを単独で OFF にする独立行はこの画面にはありません。
+  旧画面に辿れるプロファイル（従来方式で同期中）の場合に限って、詳細画面で
+  「同期する項目をカスタマイズ」を選んだうえで個別行を OFF にできますが、
+  アカウント画面の利用者へはその手順を案内しません。
+  また上記のとおり、同期を OFF にしてもサーバー側の写しは消えず、
+  再 ON で戻り得ます。「履歴とタブ」行の先にあるサブページもありません
+  （行はラベルとトグルだけで、リンクや展開要素ではありません。
+  遷移先は無く、右端のトグルを操作すると統合トグル自体が切り替わります）。
 
 ### それでも一覧を見たくない場合（便宜上の非表示）
 
@@ -296,8 +375,12 @@ Chromium 実装と非公式ツール
 （公式「[What's new in Chrome extensions](https://developer.chrome.com/docs/extensions/whats-new)」
 の Chrome 117 の項で、`tabs.create()` / `tabs.update()` / `windows.create()` に対する
 禁止 `chrome://` URL の対象が拡大されたとされています）。
-そのため、この拡張は `chrome://settings/syncSetup` 等の `chrome://` ページを
-自動で開かず、アドレスバーへの手動入力か ⋮ メニューからの操作を案内します。
+そのため、この拡張は `chrome://settings/account` や
+`chrome://settings/syncSetup/advanced` 等の `chrome://` ページを
+自動で開かず、⋮ メニューからの操作を案内します。
+なお `syncSetup/advanced` は、上記のとおりアカウント画面の利用者では
+通常アカウント画面へ戻される想定のため、個別トグルへの近道としては
+案内しません（実画面での確認手順は「未検証範囲」を参照）。
 
 ## 予防が効く仕組み
 
@@ -474,6 +557,16 @@ node --check popup.js
 - Chrome API の使い方（特に「解除でタブは閉じない」「`tabGroups.remove`
   は存在しないため `tabs.ungroup` を使う」「タブ0件のグループは自動削除される」）
   は、公式ドキュメントで確認した仕様に基づきます。
+- 同期設定に独立した「保存済みタブグループ」行が無い理由と、
+  「履歴とタブ」統合トグルの意味は、Chromium 158.0.8127.108 の実装
+  （`chrome/browser/resources/settings/people_page/sync_controls.html.ts`／
+  `sync_controls.ts`／`account_page.html.ts`／`sync_page.ts`、
+  `components/sync/base/features.cc`／`user_selectable_type.cc`、
+  統合コミット f770a42）と公式ヘルプ（answer/165139、answer/2391819）で
+  確認しました。ただし旧画面へのリダイレクトや
+  同期データ管理画面の件数表示など、実画面でしか分からない点は
+  未検証として明記しています。実ChromeのGUI操作での最終確認は
+  オーナー確認が前提です。
 
 オーナーが実Chromeで確認する際の推奨手順:
 
@@ -492,6 +585,21 @@ node --check popup.js
    大量に残っていないか（スクリーンショットではここが写っていなかったため、
    この状態の再現確認をお願いします）。残っている場合は上記手順で
    Chrome UI から削除し、メニュー側が空になることを確認してください。
+   なお、ホバーサブメニューから1件削除して実際に消えたかどうかは、
+   この再検証でも**未確認です**（今回訂正したのは同期表示の齟齬であり、
+   削除結果の確認は含みません）。
+
+同期設定の個別状態を切り分けるために次に撮っていただきたい最小の画面
+（いずれもトグルは変更しないでください。「履歴とタブ」行の先には
+サブページがありません）:
+
+1. アドレスバーに `chrome://settings/syncSetup/advanced` と入力して
+   表示された画面全体。アカウント画面へ戻されるか、旧画面の個別行
+   （Saved tab groups 等）が表示されるかで、158 の実ビルドでの到達可能性が
+   確認できます。「すべて同期／カスタマイズ」のラジオやトグルは触らないでください。
+2. アカウント画面の詳細設定から「アカウント内のChromeのデータ」を開いた先
+   （`chrome.google.com/data` → `/sync`）の種別一覧全体。保存済みタブグループの
+   件数行があるかどうかが分かります。「データを削除」ボタンは押さないでください。
 
 ## ライセンス
 

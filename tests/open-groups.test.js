@@ -158,6 +158,18 @@ test("SAVED_GROUP_DELETE_STEPS: 存在しない一括削除手順を案内しな
   assert.match(steps, /同期が ON のまま削除する/);
 });
 
+test("SAVED_GROUP_DELETE_STEPS: 同期の独立トグルが無い画面を前提に案内する", () => {
+  const steps = SAVED_GROUP_DELETE_STEPS.join("\n");
+  // 158 のアカウント画面では保存済みタブグループは「履歴とタブ」統合トグルに
+  // 束ねられ、旧画面の独立行には通常辿れない。存在しない行を OFF にする
+  // 手順（旧案内の syncSetup 導線）を案内しないよう固定する。
+  assert.match(steps, /「保存済みタブグループ」専用トグルはありません/);
+  assert.match(steps, /「履歴とタブ」統合トグルに束ねられています/);
+  assert.match(steps, /履歴・開いているタブも止まります/);
+  assert.doesNotMatch(steps, /syncSetup/);
+  assert.doesNotMatch(steps, /Saved tab groupsトグルを OFF|Saved tab groups トグルを OFF/);
+});
+
 test("SAVED_GROUP_DELETE_STEPS: ⋮メニューはサブメニュー方式、右クリックはブックマークバー側と区別する", () => {
   const steps = SAVED_GROUP_DELETE_STEPS.join("\n");
   // Chrome 158 の実装では ⋮→「タブグループ」はホバーで開くサブメニューで、
